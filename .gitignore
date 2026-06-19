@@ -1,0 +1,20 @@
+# Node / NPM packages
+node_modules/
+package-lock.json
+
+# CodeGraph database directory
+.codegraph/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Local settings
+local.properties
+.env
+*.log
+
+# System files
+.DS_Store
+Thumbs.db

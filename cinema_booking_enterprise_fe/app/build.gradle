@@ -1,0 +1,172 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.secrets)
+}
+
+android {
+    namespace 'com.ptithcm.movieproject'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.aistudio.cinepass.mbooking"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("STORE_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+        debugConfig {
+            def keystoreFile = file("${rootDir}/debug.keystore")
+            if (!keystoreFile.exists()) {
+                def base64File = file("${rootDir}/debug.keystore.base64")
+                if (base64File.exists()) {
+                    try {
+                        def cleanText = base64File.text.replaceAll("\\s+", "")
+                        def decoded = java.util.Base64.getDecoder().decode(cleanText)
+                        keystoreFile.withOutputStream { it.write(decoded) }
+                        logger.quiet("Restored debug.keystore from debug.getkeystore.base64 successfully.")
+                    } catch (Exception e) {
+                        logger.error("Failed to restore debug.keystore from base64: " + e.getMessage(), e)
+                    }
+                } else {
+                    logger.warn("debug.keystore.base64 file not found at: " + base64File.absolutePath)
+                }
+            }
+            storeFile = keystoreFile
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.debugConfig
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    buildFeatures {
+        viewBinding true
+        buildConfig true
+    }
+}
+
+secrets {
+    propertiesFileName = ".env"
+    defaultPropertiesFileName = ".env.example"
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.viewpager2:viewpager2:1.1.0'
+    implementation 'androidx.fragment:fragment:1.7.1'
+    implementation 'androidx.lifecycle:lifecycle-livedata:2.7.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.7.0'
+    implementation 'com.github.bumptech.glide:glide:4.15.1'
+    annotationProcessor 'com.github.bumptech.glide:compiler:4.15.1'
+    
+    // Networking dependencies for remote test clients and actuators
+    implementation 'com.squareup.retrofit2:retrofit:2.12.0'
+    implementation 'com.squareup.retrofit2:converter-gson:2.12.0'
+    implementation 'com.squareup.retrofit2:converter-moshi:2.12.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.10.0'
+    implementation 'com.squareup.okhttp3:logging-interceptor:4.10.0'
+    implementation 'com.squareup.moshi:moshi-kotlin:1.15.2'
+
+    testImplementation 'com.squareup.retrofit2:retrofit:2.12.0'
+    testImplementation 'com.squareup.retrofit2:converter-gson:2.12.0'
+    testImplementation 'com.squareup.retrofit2:converter-moshi:2.12.0'
+    testImplementation 'com.squareup.okhttp3:okhttp:4.10.0'
+    testImplementation 'com.squareup.okhttp3:logging-interceptor:4.10.0'
+    testImplementation 'com.squareup.moshi:moshi-kotlin:1.15.2'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'androidx.test:core:1.5.0'
+    testImplementation 'org.robolectric:robolectric:4.11.1'
+    testImplementation 'androidx.test.ext:junit:1.1.5'
+
+    androidTestImplementation 'com.squareup.retrofit2:retrofit:2.12.0'
+    androidTestImplementation 'com.squareup.retrofit2:converter-gson:2.12.0'
+    androidTestImplementation 'com.squareup.retrofit2:converter-moshi:2.12.0'
+    androidTestImplementation 'com.squareup.okhttp3:okhttp:4.10.0'
+    androidTestImplementation 'com.squareup.okhttp3:logging-interceptor:4.10.0'
+    androidTestImplementation 'com.squareup.moshi:moshi-kotlin:1.15.2'
+}
+
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+def generateLogoPng() {
+    try {
+        int size = 256
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        Graphics2D g2 = image.createGraphics()
+        
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        
+        GradientPaint bgGradient = new GradientPaint(0, 0, Color.decode("#E11D48"), 0, size, Color.decode("#9F1239"))
+        g2.setPaint(bgGradient)
+        g2.fill(new RoundRectangle2D.Double(0, 0, size, size, 64, 64))
+        
+        g2.setColor(Color.decode("#FBBF24"))
+        int ringPadding = 48
+        g2.setStroke(new java.awt.BasicStroke(6f))
+        g2.drawOval(ringPadding, ringPadding, size - ringPadding*2, size - ringPadding*2)
+        
+        g2.setColor(Color.decode("#FBBF24"))
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4
+            int cx = size / 2
+            int cy = size / 2
+            int radius = (size - ringPadding*2) / 2
+            int x1 = (int) (cx + (radius - 12) * Math.cos(angle))
+            int y1 = (int) (cy + (radius - 12) * Math.sin(angle))
+            int x2 = (int) (cx + (radius + 12) * Math.cos(angle))
+            int y2 = (int) (cy + (radius + 12) * Math.sin(angle))
+            g2.draw(new java.awt.geom.Line2D.Double(x1, y1, x2, y2))
+        }
+        
+        g2.setColor(Color.WHITE)
+        int[] xPoints = [110, 110, 160]
+        int[] yPoints = [98, 158, 128]
+        g2.fillPolygon(xPoints, yPoints, 3)
+        
+        g2.dispose()
+        
+        File outputFile = file("src/main/res/drawable/ic_ncc_logo.png")
+        outputFile.parentFile.mkdirs()
+        ImageIO.write(image, "png", outputFile)
+        System.out.println("====== programmatically generated premium ic_ncc_logo.png successfully ======")
+    } catch (Exception e) {
+        System.err.println("Failed to programmatically generate ic_ncc_logo.png: " + e.getMessage())
+    }
+}
+
+generateLogoPng()

@@ -1,0 +1,221 @@
+package com.ptithcm.movieproject.storage;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
+
+import com.ptithcm.movieproject.models.ComingSoonMovie;
+import com.ptithcm.movieproject.models.NowShowingMovie;
+import com.ptithcm.movieproject.models.Ticket;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MovieDatabaseHelper extends SQLiteOpenHelper {
+    private static final String DATABASE_NAME = "movies.db";
+    private static final int DATABASE_VERSION = 4;
+
+    public static final String TABLE_MOVIES = "movies";
+    public static final String COLUMN_ID = "id";
+    public static final String COLUMN_TITLE = "title";
+    public static final String COLUMN_GENRE = "genre";
+    public static final String COLUMN_RELEASE_DATE = "release_date";
+    public static final String COLUMN_SYNOPSIS = "synopsis";
+    public static final String COLUMN_ORIGINAL_URL = "original_url";
+    public static final String COLUMN_RESOLVED_URL = "resolved_image_url";
+    public static final String COLUMN_TYPE = "type";
+
+    public MovieDatabaseHelper(Context context) {
+        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        String createTable = "CREATE TABLE " + TABLE_MOVIES + " (" +
+                COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                COLUMN_TITLE + " TEXT UNIQUE, " +
+                COLUMN_GENRE + " TEXT, " +
+                COLUMN_RELEASE_DATE + " TEXT, " +
+                COLUMN_SYNOPSIS + " TEXT, " +
+                COLUMN_ORIGINAL_URL + " TEXT, " +
+                COLUMN_RESOLVED_URL + " TEXT, " +
+                COLUMN_TYPE + " TEXT)";
+        db.execSQL(createTable);
+
+        String createTicketsTable = "CREATE TABLE tickets (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "user_email TEXT, " +
+                "movie_title TEXT, " +
+                "showtime TEXT, " +
+                "seats TEXT, " +
+                "order_code TEXT UNIQUE, " +
+                "is_paid INTEGER, " +
+                "subtotal_ticket REAL, " +
+                "subtotal_food REAL, " +
+                "discount REAL, " +
+                "total REAL, " +
+                "booking_date TEXT, " +
+                "booking_timestamp INTEGER)";
+        db.execSQL(createTicketsTable);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        db.execSQL("DROP TABLE IF EXISTS " + TABLE_MOVIES);
+        db.execSQL("DROP TABLE IF EXISTS tickets");
+        onCreate(db);
+    }
+
+    public void insertOrUpdateMovie(String title, String genre, String releaseDate, String synopsis, String originalUrl, String resolvedUrl, String type) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_TITLE, title);
+        values.put(COLUMN_GENRE, genre);
+        values.put(COLUMN_RELEASE_DATE, releaseDate);
+        values.put(COLUMN_SYNOPSIS, synopsis);
+        values.put(COLUMN_ORIGINAL_URL, originalUrl);
+        values.put(COLUMN_RESOLVED_URL, resolvedUrl);
+        values.put(COLUMN_TYPE, type);
+
+        long result = db.insertWithOnConflict(TABLE_MOVIES, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+        if (result == -1) {
+            Log.e("MovieDatabaseHelper", "Failed to insert/update movie: " + title);
+        } else {
+            Log.d("MovieDatabaseHelper", "Successfully saved movie: " + title + " with pattern: " + resolvedUrl);
+        }
+    }
+
+    public void updateResolvedUrl(String title, String resolvedUrl) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_RESOLVED_URL, resolvedUrl);
+        db.update(TABLE_MOVIES, values, COLUMN_TITLE + " = ?", new String[]{title});
+    }
+
+    public void clearAllMovies() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete(TABLE_MOVIES, null, null);
+    }
+
+    public String getResolvedUrlByTitle(String title) {
+        SQLiteDatabase db = getReadableDatabase();
+        String result = null;
+        Cursor cursor = db.query(TABLE_MOVIES, new String[]{COLUMN_RESOLVED_URL}, COLUMN_TITLE + " = ?", new String[]{title}, null, null, null);
+        if (cursor != null) {
+            if (cursor.moveToFirst()) {
+                result = cursor.getString(0);
+            }
+            cursor.close();
+        }
+        return result;
+    }
+
+    public String getOriginalUrlByTitle(String title) {
+        SQLiteDatabase db = getReadableDatabase();
+        String result = null;
+        Cursor cursor = db.query(TABLE_MOVIES, new String[]{COLUMN_ORIGINAL_URL}, COLUMN_TITLE + " = ?", new String[]{title}, null, null, null);
+        if (cursor != null) {
+            if (cursor.moveToFirst()) {
+                result = cursor.getString(0);
+            }
+            cursor.close();
+        }
+        return result;
+    }
+
+    public List<NowShowingMovie> getAllNowShowing() {
+        List<NowShowingMovie> list = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.query(TABLE_MOVIES, 
+                new String[]{COLUMN_TITLE, COLUMN_GENRE, COLUMN_ORIGINAL_URL}, 
+                COLUMN_TYPE + " = ?", new String[]{"NOW_SHOWING"}, null, null, COLUMN_ID + " ASC");
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                String title = cursor.getString(0);
+                String genre = cursor.getString(1);
+                String url = cursor.getString(2);
+                list.add(new NowShowingMovie(title, genre, url));
+            }
+            cursor.close();
+        }
+        return list;
+    }
+
+    public List<ComingSoonMovie> getAllComingSoon() {
+        List<ComingSoonMovie> list = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.query(TABLE_MOVIES, 
+                new String[]{COLUMN_TITLE, COLUMN_RELEASE_DATE, COLUMN_GENRE, COLUMN_SYNOPSIS}, 
+                COLUMN_TYPE + " = ?", new String[]{"COMING_SOON"}, null, null, COLUMN_ID + " ASC");
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                String title = cursor.getString(0);
+                String releaseDate = cursor.getString(1);
+                String genre = cursor.getString(2);
+                String synopsis = cursor.getString(3);
+                list.add(new ComingSoonMovie(title, releaseDate, genre, synopsis));
+            }
+            cursor.close();
+        }
+        return list;
+    }
+
+    public void insertOrUpdateTicket(Ticket ticket) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put("user_email", ticket.userEmail);
+        values.put("movie_title", ticket.movieTitle);
+        values.put("showtime", ticket.showtime);
+        values.put("seats", ticket.seats);
+        values.put("order_code", ticket.orderCode);
+        values.put("is_paid", ticket.isPaid ? 1 : 0);
+        values.put("subtotal_ticket", ticket.subtotalTicket);
+        values.put("subtotal_food", ticket.subtotalFood);
+        values.put("discount", ticket.discount);
+        values.put("total", ticket.total);
+        values.put("booking_date", ticket.bookingDate);
+        values.put("booking_timestamp", ticket.bookingTimestamp);
+
+        db.insertWithOnConflict("tickets", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public List<Ticket> getAllTickets() {
+        List<Ticket> list = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor cursor = db.query("tickets", null, null, null, null, null, "id DESC");
+        if (cursor != null) {
+            while (cursor.moveToNext()) {
+                String subEmail = cursor.getString(cursor.getColumnIndexOrThrow("user_email"));
+                String movieTitle = cursor.getString(cursor.getColumnIndexOrThrow("movie_title"));
+                String showtime = cursor.getString(cursor.getColumnIndexOrThrow("showtime"));
+                String seats = cursor.getString(cursor.getColumnIndexOrThrow("seats"));
+                String orderCode = cursor.getString(cursor.getColumnIndexOrThrow("order_code"));
+                boolean isPaid = cursor.getInt(cursor.getColumnIndexOrThrow("is_paid")) == 1;
+                double subTotalTicket = cursor.getDouble(cursor.getColumnIndexOrThrow("subtotal_ticket"));
+                double subTotalFood = cursor.getDouble(cursor.getColumnIndexOrThrow("subtotal_food"));
+                double discount = cursor.getDouble(cursor.getColumnIndexOrThrow("discount"));
+                double total = cursor.getDouble(cursor.getColumnIndexOrThrow("total"));
+                String bDate = cursor.getString(cursor.getColumnIndexOrThrow("booking_date"));
+                long bTimestamp = 0;
+                try {
+                    bTimestamp = cursor.getLong(cursor.getColumnIndexOrThrow("booking_timestamp"));
+                } catch (Exception ignored) {}
+
+                list.add(new Ticket(
+                    subEmail, movieTitle, showtime, seats, orderCode, isPaid, 
+                    subTotalTicket, subTotalFood, discount, total, bDate, bTimestamp
+                ));
+            }
+            cursor.close();
+        }
+        return list;
+    }
+
+    public void deleteTicket(String orderCode) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("tickets", "order_code = ?", new String[]{orderCode});
+    }
+}
